@@ -25,13 +25,14 @@ char keys[ROW_NUM][COLUMN_NUM] = {
 };
 MFRC522 rfid(SS_PIN, RST_PIN);
 
-byte managerKeyUID[4]   = {0x73, 0xD6, 0x26, 0x14};
-byte secretaryKeyUID[4] = {0x83, 0x3D, 0x8E, 0xE2};   
+// Placeholder UID; configure locally for bench testing only.
+byte managerKeyUID[4] = {0, 0, 0, 0};
+byte secretaryKeyUID[4] = {0, 0, 0, 0};   
 byte pin_rows[ROW_NUM] = {12, 27, 26, 25}; // GPIO18, GPIO5, GPIO17, GPIO16 connect to the row pins
 byte pin_column[COLUMN_NUM] = {33, 32, 2, 15};  // GPIO4, GPIO0, GPIO2 connect to the column pins
 Keypad keypad = Keypad( makeKeymap(keys), pin_rows, pin_column, ROW_NUM, COLUMN_NUM );
 
-const String password = "1234A"; // change your password here
+const String password = ""; // Set locally; never commit live credentials.
 String input_password;
 
 
@@ -49,12 +50,12 @@ void setup() {
 void loop() {
   char key = keypad.getKey();
   if (key) {
-    Serial.println(key);
+    // Do not log keypad input.
 
     if (key == '*') {
       input_password = ""; // clear input password
     } else if (key == '#') {
-      if (password == input_password) {
+      if (password.length() > 0 && password == input_password) {
         Serial.println("The password is correct, ACCESS GRANTED!");
         // DO YOUR WORK HERE
         digitalWrite(RELAY_PIN, LOW);  // unlock the door for 2 seconds
@@ -75,7 +76,7 @@ void loop() {
     if (rfid.PICC_ReadCardSerial()) { // NUID has been readed
       MFRC522::PICC_Type piccType = rfid.PICC_GetType(rfid.uid.sak);
 
-      if (rfid.uid.uidByte[0] == managerKeyUID[0] &&
+      if (rfid.uid.size == 4 && (managerKeyUID[0] || managerKeyUID[1] || managerKeyUID[2] || managerKeyUID[3]) && rfid.uid.uidByte[0] == managerKeyUID[0] &&
           rfid.uid.uidByte[1] == managerKeyUID[1] &&
           rfid.uid.uidByte[2] == managerKeyUID[2] &&
           rfid.uid.uidByte[3] == managerKeyUID[3] ) {
@@ -85,7 +86,7 @@ void loop() {
         digitalWrite(RELAY_PIN, HIGH); // lock the door
       }
       else
-      if (rfid.uid.uidByte[0] == secretaryKeyUID[0] &&
+      if (rfid.uid.size == 4 && (secretaryKeyUID[0] || secretaryKeyUID[1] || secretaryKeyUID[2] || secretaryKeyUID[3]) && rfid.uid.uidByte[0] == secretaryKeyUID[0] &&
           rfid.uid.uidByte[1] == secretaryKeyUID[1] &&
           rfid.uid.uidByte[2] == secretaryKeyUID[2] &&
           rfid.uid.uidByte[3] == secretaryKeyUID[3] ) {
@@ -96,12 +97,7 @@ void loop() {
       }
       else
       {
-        Serial.print("Access denied, UID:");
-        for (int i = 0; i < rfid.uid.size; i++) {
-          Serial.print(rfid.uid.uidByte[i] < 0x10 ? " 0" : " ");
-          Serial.print(rfid.uid.uidByte[i], HEX);
-        }
-        Serial.println();
+        Serial.println("Access denied");
       }
 
       rfid.PICC_HaltA(); // halt PICC
